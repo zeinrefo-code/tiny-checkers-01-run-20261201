@@ -1,6 +1,6 @@
 import json,os,urllib.request as U
 Z=-1000000000
-S=[];J=[];Q=((0,1),(2,3),(0,1,2,3))
+S=[];J=[];PM=[];PK=[];Q=((0,1),(2,3),(0,1,2,3))
 for q in range(32):
  r=q>>2;f=(q&3)*2+(r&1);s=[];j=[]
  for dr,df in((1,-1),(1,1),(-1,-1),(-1,1)):
@@ -9,6 +9,8 @@ for q in range(32):
   c=r+2*dr;d=f+2*df
   j.append((c*4+(d>>1),a*4+(b>>1))if 0<=c<8 and 0<=d<8 and(c+d)%2==0 else(-1,-1))
  S.append(s);J.append(j)
+ c=2 if q&3 in(1,2)else 0
+ PM.append(100+(6 if r==0 else 2*r-2+c));PK.append(300+2*min(r,7-r)+c)
 def D(u,kg,cp,oc,en,out,st,t):
  f=0
  for d in Q[2 if kg else t]:
@@ -18,17 +20,25 @@ def D(u,kg,cp,oc,en,out,st,t):
    if not kg and(t==0 and l>=28 or t==1 and l<4):out.append((st,l,cp|1<<o));f=1;continue
    D(l,kg,cp|1<<o,oc&~(1<<o),en&~(1<<o),out,st,t);f=1
  if not f and cp:out.append((st,u,cp))
-def G(bm,bk,wm,wk,t):
+def W(bm,bk,wm,wk,t):
  om,ok,em,ek=(bm,bk,wm,wk)if t==0 else(wm,wk,bm,bk)
- oc=bm|bk|wm|wk;en=em|ek;cp=[];qu=[];m=om|ok
+ oc=bm|bk|wm|wk;en=em|ek;cp=[];m=om|ok
+ while m:
+  s=(m&-m).bit_length()-1;m&=m-1
+  D(s,(ok>>s)&1,0,oc&~(1<<s),en,cp,s,t)
+ return cp
+def G(bm,bk,wm,wk,t):
+ cp=W(bm,bk,wm,wk,t)
+ if cp:return cp
+ om,ok,em,ek=(bm,bk,wm,wk)if t==0 else(wm,wk,bm,bk)
+ oc=bm|bk|wm|wk;qu=[];m=om|ok
  while m:
   s=(m&-m).bit_length()-1;m&=m-1
   kg=(ok>>s)&1
-  D(s,kg,0,oc&~(1<<s),en,cp,s,t)
   for d in Q[2 if kg else t]:
    l=S[s][d]
    if l>=0 and not oc>>l&1:qu.append((s,l,0))
- return cp or qu
+ return qu
 def A(bm,bk,wm,wk,t,v):
  s,e,c=v
  if t==0:
@@ -46,41 +56,42 @@ def A(bm,bk,wm,wk,t,v):
   else:wk&=~(1<<s);wk|=1<<e
   bm&=~c;bk&=~c
  return bm,bk,wm,wk
+def L(m,P,z):
+ s=0
+ while m:
+  q=(m&-m).bit_length()-1;m&=m-1;s+=P[q^z]
+ return s
 def V(bm,bk,wm,wk,t):
- s=0;m=bm
- while m:
-  q=(m&-m).bit_length()-1;m&=m-1;r=q>>2;s+=100+(6 if r==0 else 0 if r==7 else 2*r-2+(2 if q&3 in(1,2)else 0))
- m=bk
- while m:
-  q=(m&-m).bit_length()-1;m&=m-1;r=q>>2;s+=300+2*min(r,7-r)+(2 if q&3 in(1,2)else 0)
- m=wm
- while m:
-  q=(m&-m).bit_length()-1;m&=m-1;u=31-q;r=u>>2;s-=100+(6 if r==0 else 0 if r==7 else 2*r-2+(2 if u&3 in(1,2)else 0))
- m=wk
- while m:
-  q=(m&-m).bit_length()-1;m&=m-1;u=31-q;r=u>>2;s-=300+2*min(r,7-r)+(2 if u&3 in(1,2)else 0)
+ s=L(bm,PM,0)+L(bk,PK,0)-L(wm,PM,31)-L(wk,PK,31)
  return s if t==0 else -s
 T={};N=0
 class E(Exception):pass
 def H(bm,bk,wm,wk,t,d,a,b,p):
  global N
  N+=1
- if N>20000:raise E
+ if N>30000:raise E
  k=bm|bk<<32|wm<<64|wk<<96|t<<128
  e=T.get(k)
  if e and e[0]>=d:
   if e[1]==0:return e[2]
   if e[1]==1 and e[2]>=b:return e[2]
   if e[1]==2 and e[2]<=a:return e[2]
- m=G(bm,bk,wm,wk,t)
- if not m:return-100000+p
- if d<=0 and not m[0][2]:return V(bm,bk,wm,wk,t)
+ if d<=0:
+  m=W(bm,bk,wm,wk,t)
+  if not m:return V(bm,bk,wm,wk,t)
+ else:
+  m=G(bm,bk,wm,wk,t)
+  if not m:return-100000+p
  if e and e[3] in m:m.remove(e[3]);m.insert(0,e[3])
  elif m[0][2]:m.sort(key=lambda x:-x[2].bit_count())
- a0=a;b0=b;bs=Z;bv=None
+ a0=a;b0=b;bs=Z;bv=None;i=0
  for v in m:
   x=A(bm,bk,wm,wk,t,v)
-  y=-H(x[0],x[1],x[2],x[3],1-t,d-1,-b,-a,p+1)
+  if i:
+   y=-H(x[0],x[1],x[2],x[3],1-t,d-1,-a-1,-a,p+1)
+   if a<y<b:y=-H(x[0],x[1],x[2],x[3],1-t,d-1,-b,-a,p+1)
+  else:y=-H(x[0],x[1],x[2],x[3],1-t,d-1,-b,-a,p+1)
+  i+=1
   if y>bs:bs=y;bv=v
   if bs>a:a=bs
   if a>=b:break
